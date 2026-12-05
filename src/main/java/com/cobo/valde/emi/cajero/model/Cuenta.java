@@ -1,12 +1,20 @@
 package com.cobo.valde.emi.cajero.model;
 
+import com.cobo.valde.emi.cajero.catalogo.ResultadoOperacion;
+
 public class Cuenta {
-    private int pin;
+    private final int numeroCuenta;
+    private final int pin;
     private double saldo;
 
-    public Cuenta(int pin, double saldo) {
+    public Cuenta(int numeroCuenta, int pin, double saldo) {
+        this.numeroCuenta = numeroCuenta;
         this.pin = pin;
         this.saldo = saldo;
+    }
+
+    public int getNumeroCuenta() {
+        return numeroCuenta;
     }
 
     public boolean validarPin(int pin) {
@@ -17,22 +25,25 @@ public class Cuenta {
         return saldo;
     }
 
-    public boolean depositar(double cantidad) {
+    public ResultadoOperacion depositar(double cantidad) {
         if (!Double.isFinite(cantidad) || cantidad <= 0
                 || !Double.isFinite(saldo + cantidad)) {
-            return false;
+            return ResultadoOperacion.MONTO_INVALIDO;
         }
 
         saldo += cantidad;
-        return true;
+        return ResultadoOperacion.OK;
     }
 
-    public boolean retirar(double cantidad) {
-        if (!Double.isFinite(cantidad) || cantidad <= 0 || cantidad > saldo) {
-            return false;
+    public ResultadoOperacion retirar(double cantidad) {
+        if (!Double.isFinite(cantidad) || cantidad <= 0) {
+            return ResultadoOperacion.MONTO_INVALIDO;
+        }
+        if (cantidad > saldo) {
+            return ResultadoOperacion.SALDO_INSUFICIENTE;
         }
 
         saldo -= cantidad;
-        return true;
+        return ResultadoOperacion.OK;
     }
 }

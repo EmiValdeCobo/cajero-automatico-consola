@@ -1,8 +1,10 @@
 package com.cobo.valde.emi.cajero.service;
 
 import com.cobo.valde.emi.cajero.model.Cliente;
+import com.cobo.valde.emi.cajero.catalogo.ResultadoOperacion;
 
 import java.util.List;
+import java.util.OptionalDouble;
 import java.util.Scanner;
 
 public class Cajero {
@@ -13,64 +15,97 @@ public class Cajero {
     }
 
     public void iniciar() {
-        Scanner scanner = new Scanner(System.in);
-        System.out.println("Bienvenido al cajero automático");
+        try (Scanner scanner = new Scanner(System.in)) {
+            System.out.println("Bienvenido al cajero automático");
 
-        Cliente clienteActual = null;
-        for (int intento = 1; intento <= 3; intento++) {
-            int cuenta = leerEntero(scanner, "Ingrese su numero de cuenta: ");
-            int pin = leerEntero(scanner, "Ingrese su pin: ");
+            Cliente clienteActual = null;
+            for (int intento = 1; intento <= 3; intento++) {
+                clienteActual = autenticarUsuario(scanner);
+                if (clienteActual != null) {
+                    break;
+                }
 
-            clienteActual = autenticar(cuenta, pin);
-            if (clienteActual != null) {
-                break;
+                System.out.println("Cuenta o pin incorrectos.");
+                if (intento < 3) {
+                    System.out.println("Intentos restantes: " + (3 - intento));
+                }
             }
 
-            System.out.println("Cuenta o pin incorrectos.");
-            if (intento < 3) {
-                System.out.println("Intentos restantes: " + (3 - intento));
+            if (clienteActual == null) {
+                System.out.println("Se agotaron los intentos, tu cuenta ha sido bloqueada contacta a soporte.");
+                return;
+            }
+
+            mostrarMenuPrincipal(scanner, clienteActual);
+        }
+    }
+
+    private Cliente autenticarUsuario(Scanner scanner) {
+        int numeroCuenta = leerEntero(scanner, "Ingrese su numero de cuenta: ");
+        int pin = leerEntero(scanner, "Ingrese su pin: ");
+
+        for (Cliente cliente : clientes) {
+            if (cliente.validarCuenta(numeroCuenta, pin)) {
+                return cliente;
             }
         }
+        return null;
+    }
 
-        if (clienteActual == null) {
-            System.out.println("Se agotaron los intentos, tu cuenta ha sido bloqueada contacta a soporte.");
-            return;
-        }
-
-        System.out.println("Bienvenido, " + clienteActual.getNombre());
+    private void mostrarMenuPrincipal(Scanner scanner, Cliente cliente) {
+        System.out.println("Bienvenido, " + cliente.getNombre());
+        System.out.println("Cuentas disponibles: " + cliente.getNumerosCuentas());
         boolean continuar = true;
         while (continuar) {
             menu();
             int opcion = leerEntero(scanner, "Seleccione una opción: ");
             switch (opcion) {
-                case 1:
-                    System.out.println("Saldo actual: " + clienteActual.getCuentaCliente().getSaldo());
-                    break;
-                case 2:
-                    double deposito = leerDouble(scanner, "Ingrese la cantidad a depositar: ");
-                    if (clienteActual.getCuentaCliente().depositar(deposito)) {
-                        System.out.println("Depósito realizado. Saldo actual: "
-                                + clienteActual.getCuentaCliente().getSaldo());
-                    } else {
-                        System.out.println("Depósito rechazado. Ingrese una cantidad válida mayor que cero.");
-                    }
-                    break;
-                case 3:
-                    double retiro = leerDouble(scanner, "Ingrese la cantidad a retirar: ");
-                    if (clienteActual.getCuentaCliente().retirar(retiro)) {
-                        System.out.println("Retiro realizado. Saldo actual: "
-                                + clienteActual.getCuentaCliente().getSaldo());
-                    } else {
-                        System.out.println("Retiro rechazado. Verifique la cantidad y el saldo disponible.");
-                    }
-                    break;
-                case 4:
-                    continuar = false;
-                    System.out.println("Gracias por usar el cajero.");
-                    break;
-                default:
-                    System.out.println("Opción no válida.");
+                case 1 -> consultarSaldo(scanner, cliente);
+                case 2 -> depositar(scanner, cliente);
+                case 3 -> retirar(scanner, cliente);
+                case 4 -> continuar = false;
+                default -> System.out.println("Opción no válida.");
             }
+        }
+        System.out.println("Gracias por usar el cajero.");
+    }
+
+    private void consultarSaldo(Scanner scanner, Cliente cliente) {
+        int numeroCuenta = leerEntero(scanner, "Ingrese el número de cuenta: ");
+        OptionalDouble saldo = cliente.consultarSaldo(numeroCuenta);
+        if (saldo.isPresent()) {
+            System.out.println("Saldo actual: " + saldo.getAsDouble());
+        } else {
+            System.out.println("La cuenta no pertenece a este cliente.");
+        }
+    }
+
+    private void depositar(Scanner scanner, Cliente cliente) {
+        int numeroCuenta = leerEntero(scanner, "Ingrese el número de cuenta: ");
+        double cantidad = leerDouble(scanner, "Ingrese la cantidad a depositar: ");
+        ResultadoOperacion resultado = cliente.depositar(numeroCuenta, cantidad);
+        mostrarResultadoOperacion(resultado);
+        if (resultado == ResultadoOperacion.OK) {
+            System.out.println("Saldo actual: " + cliente.consultarSaldo(numeroCuenta).getAsDouble());
+        }
+    }
+
+    private void retirar(Scanner scanner, Cliente cliente) {
+        int numeroCuenta = leerEntero(scanner, "Ingrese el número de cuenta: ");
+        double cantidad = leerDouble(scanner, "Ingrese la cantidad a retirar: ");
+        ResultadoOperacion resultado = cliente.retirar(numeroCuenta, cantidad);
+        mostrarResultadoOperacion(resultado);
+        if (resultado == ResultadoOperacion.OK) {
+            System.out.println("Saldo actual: " + cliente.consultarSaldo(numeroCuenta).getAsDouble());
+        }
+    }
+
+    private void mostrarResultadoOperacion(ResultadoOperacion resultado) {
+        switch (resultado) {
+            case OK -> System.out.println("Operación realizada correctamente.");
+            case CUENTA_NO_ENCONTRADA -> System.out.println("La cuenta no pertenece a este cliente.");
+            case MONTO_INVALIDO -> System.out.println("El monto debe ser un número válido mayor que cero.");
+            case SALDO_INSUFICIENTE -> System.out.println("Saldo insuficiente.");
         }
     }
 
@@ -79,15 +114,6 @@ public class Cajero {
         System.out.println("2. Depositar");
         System.out.println("3. Retirar");
         System.out.println("4. Salir");
-    }
-
-    private Cliente autenticar(int cuenta, int pin) {
-        for (Cliente cliente : clientes) {
-            if (cliente.validarCuenta(cuenta, pin)) {
-                return cliente;
-            }
-        }
-        return null;
     }
 
     private int leerEntero(Scanner scanner, String mensaje) {

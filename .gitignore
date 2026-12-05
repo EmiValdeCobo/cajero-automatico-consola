@@ -31,7 +31,7 @@ buildNumber.properties
 bin/
 build/
 .gradle
-.gradletasknamecache
+.gradle/tacks/gradletasknamecache
 gradle-app.setting
 !gradle-wrapper.jar
 
@@ -88,3 +88,5 @@ nb-configuration.xml
 ## Miscellaneous
 ##############################
 *.log
+
+out/
