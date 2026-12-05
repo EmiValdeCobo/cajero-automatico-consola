@@ -9,34 +9,30 @@ public class Cuenta {
         this.saldo = saldo;
     }
 
-    public int getPin() {
-        return pin;
-    }
-
-    public void setPin(int pin) {
-        this.pin = pin;
+    public boolean validarPin(int pin) {
+        return this.pin == pin;
     }
 
     public double getSaldo() {
         return saldo;
     }
 
-    public void setSaldo(double saldo) {
-        this.saldo = saldo;
-    }
-
-    public double depositar(int cantidad) {
-        this.saldo += cantidad;
-        return this.saldo;
-    }
-
-    public double retirar(int cantidad) {
-        if (cantidad <= this.saldo && cantidad > 0 ) {
-            this.saldo -= cantidad;
-            return this.saldo;
-        } else {
-            System.out.println("Saldo insuficiente");
-            return this.saldo;
+    public boolean depositar(double cantidad) {
+        if (!Double.isFinite(cantidad) || cantidad <= 0
+                || !Double.isFinite(saldo + cantidad)) {
+            return false;
         }
+
+        saldo += cantidad;
+        return true;
+    }
+
+    public boolean retirar(double cantidad) {
+        if (!Double.isFinite(cantidad) || cantidad <= 0 || cantidad > saldo) {
+            return false;
+        }
+
+        saldo -= cantidad;
+        return true;
     }
 }
