@@ -1,16 +1,25 @@
 package com.cobo.valde.emi.cajero.model;
 
 import com.cobo.valde.emi.cajero.catalogo.ResultadoOperacion;
+import com.cobo.valde.emi.cajero.catalogo.TipoMovimiento;
 
-public class Cuenta {
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+public abstract class Cuenta {
     private final int numeroCuenta;
     private final int pin;
-    private double saldo;
+    protected BigDecimal saldo;
+    private final List<Movimiento> movimientos;
 
-    public Cuenta(int numeroCuenta, int pin, double saldo) {
+    protected Cuenta(int numeroCuenta, int pin, BigDecimal saldoInicial) {
         this.numeroCuenta = numeroCuenta;
         this.pin = pin;
-        this.saldo = saldo;
+        this.saldo = saldoInicial;
+        this.movimientos = new ArrayList<>();
     }
 
     public int getNumeroCuenta() {
@@ -21,29 +30,33 @@ public class Cuenta {
         return this.pin == pin;
     }
 
-    public double getSaldo() {
+    public BigDecimal getSaldo() {
         return saldo;
     }
 
-    public ResultadoOperacion depositar(double cantidad) {
-        if (!Double.isFinite(cantidad) || cantidad <= 0
-                || !Double.isFinite(saldo + cantidad)) {
+    public List<Movimiento> getMovimientos() {
+        return Collections.unmodifiableList(movimientos);
+    }
+
+    public ResultadoOperacion depositar(BigDecimal cantidad) {
+        if (cantidad == null || cantidad.compareTo(BigDecimal.ZERO) <= 0) {
             return ResultadoOperacion.MONTO_INVALIDO;
         }
 
-        saldo += cantidad;
+        saldo = saldo.add(cantidad);
+        registrarMovimiento(TipoMovimiento.DEPOSITO, cantidad);
         return ResultadoOperacion.OK;
     }
 
-    public ResultadoOperacion retirar(double cantidad) {
-        if (!Double.isFinite(cantidad) || cantidad <= 0) {
-            return ResultadoOperacion.MONTO_INVALIDO;
-        }
-        if (cantidad > saldo) {
-            return ResultadoOperacion.SALDO_INSUFICIENTE;
-        }
+    public abstract ResultadoOperacion retirar(BigDecimal cantidad);
 
-        saldo -= cantidad;
-        return ResultadoOperacion.OK;
+    public abstract String getTipoCuenta();
+
+    protected void registrarMovimiento(TipoMovimiento tipo, BigDecimal monto) {
+        movimientos.add(new Movimiento(LocalDateTime.now(), tipo, monto));
+    }
+
+    public void cargarMovimiento(Movimiento movimiento) {
+        movimientos.add(movimiento);
     }
 }

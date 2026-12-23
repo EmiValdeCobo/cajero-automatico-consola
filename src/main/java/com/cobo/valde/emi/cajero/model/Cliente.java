@@ -2,9 +2,10 @@ package com.cobo.valde.emi.cajero.model;
 
 import com.cobo.valde.emi.cajero.catalogo.ResultadoOperacion;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.OptionalDouble;
+import java.util.Optional;
 
 public class Cliente {
     private final String nombre;
@@ -27,24 +28,44 @@ public class Cliente {
         return identificacion;
     }
 
-    public List<Integer> getNumerosCuentas() {
+    public int getPin() {
+        return pin;
+    }
+
+    public List<Cuenta> getCuentas() {
+        return List.copyOf(cuentas);
+    }
+
+    public void cargarCuenta(Cuenta cuenta) {
+        cuentas.add(cuenta);
+    }
+
+    public List<String> getResumenCuentas() {
         return cuentas.stream()
-                .map(Cuenta::getNumeroCuenta)
+                .map(c -> c.getNumeroCuenta() + " [" + c.getTipoCuenta() + "]")
                 .toList();
     }
 
-    public void abrirCuenta(int numero, double saldoInicial) {
+    public void abrirCuentaAhorro(int numero, BigDecimal saldoInicial) {
+        validarNuevaCuenta(numero, saldoInicial);
+        cuentas.add(new CuentaAhorro(numero, pin, saldoInicial));
+    }
+
+    public void abrirCuentaCorriente(int numero, BigDecimal saldoInicial, BigDecimal limiteSobregiro) {
+        validarNuevaCuenta(numero, saldoInicial);
+        cuentas.add(new CuentaCorriente(numero, pin, saldoInicial, limiteSobregiro));
+    }
+
+    private void validarNuevaCuenta(int numero, BigDecimal saldoInicial) {
         if (numero <= 0) {
             throw new IllegalArgumentException("El número de cuenta debe ser positivo.");
         }
-        if (!Double.isFinite(saldoInicial) || saldoInicial < 0) {
+        if (saldoInicial == null || saldoInicial.compareTo(BigDecimal.ZERO) < 0) {
             throw new IllegalArgumentException("El saldo inicial debe ser válido y no negativo.");
         }
         if (tieneCuenta(numero)) {
             throw new IllegalArgumentException("El cliente ya tiene una cuenta con ese número.");
         }
-
-        cuentas.add(new Cuenta(numero, pin, saldoInicial));
     }
 
     public boolean tieneCuenta(int numeroCuenta) {
@@ -57,23 +78,28 @@ public class Cliente {
                         && cuenta.validarPin(pin));
     }
 
-    public ResultadoOperacion depositar(int numeroCuenta, double cantidad) {
+    public ResultadoOperacion depositar(int numeroCuenta, BigDecimal cantidad) {
         Cuenta cuenta = buscarCuenta(numeroCuenta);
         return cuenta == null
                 ? ResultadoOperacion.CUENTA_NO_ENCONTRADA
                 : cuenta.depositar(cantidad);
     }
 
-    public ResultadoOperacion retirar(int numeroCuenta, double cantidad) {
+    public ResultadoOperacion retirar(int numeroCuenta, BigDecimal cantidad) {
         Cuenta cuenta = buscarCuenta(numeroCuenta);
         return cuenta == null
                 ? ResultadoOperacion.CUENTA_NO_ENCONTRADA
                 : cuenta.retirar(cantidad);
     }
 
-    public OptionalDouble consultarSaldo(int numeroCuenta) {
+    public Optional<BigDecimal> consultarSaldo(int numeroCuenta) {
         Cuenta cuenta = buscarCuenta(numeroCuenta);
-        return cuenta == null ? OptionalDouble.empty() : OptionalDouble.of(cuenta.getSaldo());
+        return cuenta == null ? Optional.empty() : Optional.of(cuenta.getSaldo());
+    }
+
+    public Optional<List<Movimiento>> consultarMovimientos(int numeroCuenta) {
+        Cuenta cuenta = buscarCuenta(numeroCuenta);
+        return cuenta == null ? Optional.empty() : Optional.of(cuenta.getMovimientos());
     }
 
     private Cuenta buscarCuenta(int numeroCuenta) {
